@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consultas · Proyectos</title>
+<style>
+  :root { --bg:#f6f5f1; --card:#fff; --tx:#2c2c2a; --mut:#6b6a64; --line:#e4e2da; --acc:#A32D2D; --acc-bg:#FCEBEB;
+          --ok:#3B6D11; --ok-bg:#EAF3DE; --warn:#854F0B; --warn-bg:#FAEEDA; --info:#185FA5; --info-bg:#E6F1FB; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--tx); font:14px/1.5 "Segoe UI", system-ui, sans-serif; }
+  header { background:var(--card); border-bottom:1px solid var(--line); padding:14px 24px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:18px; font-weight:600; }
+  .ro { font-size:12px; background:var(--ok-bg); color:var(--ok); padding:2px 10px; border-radius:20px; }
+  nav { margin-left:auto; display:flex; gap:6px; flex-wrap:wrap; }
+  nav button { border:1px solid var(--line); background:#fff; padding:6px 14px; border-radius:8px; cursor:pointer; font:inherit; color:var(--mut); }
+  nav button.on { background:var(--acc); border-color:var(--acc); color:#fff; }
+  main { max-width:1200px; margin:0 auto; padding:24px 16px 60px; }
+  section { display:none; } section.on { display:block; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; margin-bottom:18px; }
+  .card h2 { margin:0 0 4px; font-size:16px; font-weight:600; }
+  .card .hint { margin:0 0 14px; color:var(--mut); font-size:13px; }
+  .title { font-size:22px; font-weight:600; margin:0; }
+  .meta { color:var(--mut); margin:4px 0 16px; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; }
+  .kpi { background:var(--bg); border-radius:10px; padding:12px 14px; }
+  .kpi .l { font-size:12px; color:var(--mut); }
+  .kpi .v { font-size:20px; font-weight:600; margin-top:2px; }
+  .bar { height:8px; background:var(--line); border-radius:6px; overflow:hidden; margin-top:8px; }
+  .bar i { display:block; height:100%; background:var(--acc); }
+  .wrap { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th { text-align:left; font-weight:600; color:var(--mut); font-size:12px; padding:8px 10px; border-bottom:2px solid var(--line); white-space:nowrap; }
+  td { padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  tfoot td { font-weight:600; border-top:2px solid var(--line); border-bottom:none; }
+  .pill { font-size:11.5px; padding:2px 9px; border-radius:20px; white-space:nowrap; }
+  .p-TERMINADA { background:var(--ok-bg); color:var(--ok); }
+  .p-EN_CURSO { background:var(--info-bg); color:var(--info); }
+  .p-PENDIENTE { background:#F1EFE8; color:#5F5E5A; }
+  .p-ALTA { background:var(--acc-bg); color:var(--acc); }
+  .p-MEDIA { background:var(--warn-bg); color:var(--warn); }
+  .up { color:var(--acc); } .down { color:var(--ok); }
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
+  .tabs button { border:1px solid var(--line); background:#fff; padding:5px 12px; border-radius:8px; cursor:pointer; font:inherit; font-size:13px; }
+  .tabs button.on { background:var(--tx); color:#fff; border-color:var(--tx); }
+  code.sql { display:block; background:var(--bg); padding:8px 10px; border-radius:8px; font-size:12px; color:var(--mut); margin-bottom:10px; white-space:pre-wrap; }
+  textarea { width:100%; min-height:110px; font:13px Consolas, monospace; border:1px solid var(--line); border-radius:8px; padding:10px; resize:vertical; }
+  .run { margin:10px 0; background:var(--acc); color:#fff; border:none; padding:8px 18px; border-radius:8px; cursor:pointer; font:inherit; }
+  .err { color:var(--acc); background:var(--acc-bg); padding:8px 12px; border-radius:8px; margin-top:8px; }
+  .ex { font-size:12.5px; color:var(--info); cursor:pointer; margin-right:14px; text-decoration:underline; }
+  .null { color:#b4b2a9; font-style:italic; }
+</style>
+</head>
+<body>
+<header>
+  <h1>ERP General · Módulo de Proyectos</h1>
+  <span class="ro">Solo consultas</span>
+  <span class="ro" style="background:#E6F1FB;color:#185FA5">PostgreSQL · Supabase</span>
+  <nav>
+    <button data-s="informe" class="on">Informe</button>
+    <button data-s="tablas">Tablas</button>
+    <button data-s="sql">Consulta libre</button>
+  </nav>
+</header>
+<main>
+  <section id="informe" class="on">
+    <div class="card" id="resumen"><p class="hint">Cargando…</p></div>
+    <div class="card">
+      <h2>Plan de actividades (WBS)</h2>
+      <p class="hint">Vista <code>proyectos.vw_tareas_empleados</code>: cada actividad con su responsable y la actividad de la que depende.</p>
+      <div class="wrap" id="tareas"></div>
+    </div>
+    <div class="card">
+      <h2>Recursos: estimado vs. real</h2>
+      <p class="hint">Vista <code>proyectos.vw_costos_actividad</code>. Desviación positiva = se gastó más de lo estimado.</p>
+      <div class="wrap" id="costos"></div>
+    </div>
+  </section>
+
+  <section id="tablas">
+    <div class="card">
+      <h2>Tablas guardadas</h2>
+      <p class="hint">Los datos tal como están en la base.</p>
+      <div class="tabs" id="tabsT"></div>
+      <code class="sql" id="tsql"></code>
+      <div class="wrap" id="tdata"></div>
+    </div>
+  </section>
+
+  <section id="sql">
+    <div class="card">
+      <h2>Consulta libre</h2>
+      <p class="hint">Escribe un SELECT. La página no deja modificar nada: cualquier otra instrucción se rechaza y todo se ejecuta dentro de una transacción que se deshace.</p>
+      <div style="margin-bottom:8px">
+        <span class="ex" data-q="SELECT a.nombre AS actividad, SUM(ar.cantidad_real * ar.costo_unitario) AS costo_real&#10;FROM proyectos.actividad a&#10;LEFT JOIN proyectos.asignacion_recurso ar ON ar.id_actividad = a.id_actividad&#10;GROUP BY a.nombre">Costo real por actividad</span>
+        <span class="ex" data-q="SELECT nombre, porcentaje_avance, fecha_fin - fecha_inicio + 1 AS dias&#10;FROM proyectos.actividad">Avance y duración</span>
+        <span class="ex" data-q="SELECT table_schema, table_name, table_type FROM information_schema.tables&#10;WHERE table_schema IN ('comun','seguridad','rrhh','finanzas','ventas','compras','inventario','produccion','proyectos')&#10;ORDER BY table_schema, table_name">Todas las tablas de la base</span>
+      </div>
+      <textarea id="q">SELECT * FROM proyectos.vw_resumen_proyecto</textarea>
+      <button class="run" id="run">Ejecutar</button>
+      <div id="qerr"></div>
+      <div class="wrap" id="qres"></div>
+    </div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const money = v => v == null ? '—' : '$' + Math.round(v).toLocaleString('es-CO');
+const num = v => v == null ? '—' : (Math.round(v * 100) / 100).toLocaleString('es-CO');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pill = v => v == null ? '' : `<span class="pill p-${esc(v)}">${esc(v.replace('_', ' ').toLowerCase())}</span>`;
+// Supabase: la llave publicable es pública por diseño. Solo puede llamar a la
+// función public.consulta_ro, que corre como un usuario de solo lectura.
+const SUPABASE_URL = 'https://hdgswfyvwteemicgkjpm.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_o00SrQDoQj0KcPNLLMHF4Q_u1Wq-Hn1';
+const QUERIES = {
+  resumen:    'SELECT * FROM proyectos.vw_resumen_proyecto',
+  tareas:     'SELECT * FROM proyectos.vw_tareas_empleados ORDER BY fecha_inicio',
+  costos:     'SELECT * FROM proyectos.vw_costos_actividad ORDER BY actividad, recurso',
+  proyecto:   'SELECT * FROM proyectos.proyecto',
+  actividad:  'SELECT * FROM proyectos.actividad',
+  asignacion: 'SELECT * FROM proyectos.asignacion_recurso',
+  empleados:  'SELECT e.*, c.nombre AS cargo FROM rrhh.empleado e JOIN rrhh.cargo c ON c.id_cargo = e.id_cargo',
+  clientes:   'SELECT * FROM comun.cliente',
+  productos:  'SELECT * FROM comun.producto',
+};
+async function runSql(sql) {
+  const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/consulta_ro', {
+    method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ sql }) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.message || 'Error al consultar');
+  const columns = j.length ? Object.keys(j[0]) : [];
+  return { columns, rows: j.map(o => columns.map(c => o[c])), sql };
+}
+async function q(id) { return runSql(QUERIES[id]); }
+const objs = d => (d.rows || []).map(r => Object.fromEntries(d.columns.map((c, i) => [c, r[i]])));
+
+function generic(d) {
+  if (!d.rows || !d.rows.length) return '<p class="hint">Sin filas.</p>';
+  return `<table><thead><tr>${d.columns.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>` +
+    d.rows.map(r => `<tr>${r.map(v => typeof v === 'number' ? `<td class="n">${num(v)}</td>` : v == null ? '<td class="null">null</td>' : `<td>${esc(v)}</td>`).join('')}</tr>`).join('') +
+    `</tbody></table><p class="hint" style="margin-top:8px">${d.rows.length} fila(s)</p>`;
+}
+
+async function informe() {
+  try {
+    const [r] = objs(await q('resumen'));
+    if (!r) { $('resumen').innerHTML = '<p class="hint">No hay proyectos cargados. Ejecuta datos_proyectos.sql.</p>'; return; }
+    $('resumen').innerHTML = `
+      <p class="title">${esc(r.proyecto)}</p>
+      <p class="meta">Cliente: <b>${esc(r.cliente || '—')}</b> · Responsable: <b>${esc(r.responsable)}</b> · ${esc(r.fecha_inicio)} al ${esc(r.fecha_fin_estimada)} · ${pill(r.estado)}</p>
+      <div class="kpis">
+        <div class="kpi"><div class="l">Avance general</div><div class="v">${num(r.porcentaje_avance)}%</div><div class="bar"><i style="width:${r.porcentaje_avance}%"></i></div></div>
+        <div class="kpi"><div class="l">Presupuesto</div><div class="v">${money(r.presupuesto)}</div></div>
+        <div class="kpi"><div class="l">Costo estimado (recursos)</div><div class="v">${money(r.costo_estimado)}</div></div>
+        <div class="kpi"><div class="l">Costo real</div><div class="v">${money(r.costo_real)}</div></div>
+        <div class="kpi"><div class="l">Presupuesto ejecutado</div><div class="v">${num(r.pct_presupuesto_ejecutado)}%</div><div class="bar"><i style="width:${Math.min(100, r.pct_presupuesto_ejecutado)}%"></i></div></div>
+      </div>`;
+
+    const t = objs(await q('tareas'));
+    $('tareas').innerHTML = `<table><thead><tr><th>Actividad</th><th>Depende de</th><th>Responsable</th><th>Fechas</th><th>Prioridad</th><th>Estado</th><th class="n">Avance</th></tr></thead><tbody>` +
+      t.map(a => `<tr><td><b>${esc(a.actividad)}</b></td><td>${a.depende_de ? esc(a.depende_de.split(' · ')[0]) : '—'}</td>
+        <td>${esc(a.empleado)}<br><span class="hint">${esc(a.cargo)}</span></td><td style="white-space:nowrap">${esc(a.fecha_inicio)} → ${esc(a.fecha_fin)}</td>
+        <td>${pill(a.prioridad)}</td><td>${pill(a.estado)}</td><td class="n">${num(a.porcentaje_avance)}%</td></tr>`).join('') + '</tbody></table>';
+
+    const c = objs(await q('costos'));
+    const s = k => c.reduce((a, x) => a + (x[k] || 0), 0);
+    const dv = v => `<span class="${v > 0 ? 'up' : v < 0 ? 'down' : ''}">${v > 0 ? '+' : ''}${money(v).replace('$-', '−$')}</span>`;
+    $('costos').innerHTML = `<table><thead><tr><th>Actividad</th><th>Tipo</th><th>Recurso</th><th>Unidad</th><th class="n">Costo unit.</th><th class="n">Cant. est.</th><th class="n">Cant. real</th><th class="n">Costo estimado</th><th class="n">Costo real</th><th class="n">Desviación</th></tr></thead><tbody>` +
+      c.map(x => `<tr><td>${esc(x.actividad.split(' · ')[0])}</td><td>${esc(x.tipo_recurso)}</td><td>${esc(x.recurso)}</td><td>${esc(x.unidad)}</td>
+        <td class="n">${money(x.costo_unitario)}</td><td class="n">${num(x.cantidad_estimada)}</td><td class="n">${num(x.cantidad_real)}</td>
+        <td class="n">${money(x.costo_estimado)}</td><td class="n">${money(x.costo_real)}</td><td class="n">${dv(x.desviacion)}</td></tr>`).join('') +
+      `</tbody><tfoot><tr><td colspan="7">Total</td><td class="n">${money(s('costo_estimado'))}</td><td class="n">${money(s('costo_real'))}</td><td class="n">${dv(s('desviacion'))}</td></tr></tfoot></table>`;
+  } catch (e) { $('resumen').innerHTML = `<div class="err">No se pudo consultar la base: ${esc(e.message)}</div>`; }
+}
+
+const TABLAS = { proyecto:'proyectos.proyecto', actividad:'proyectos.actividad', asignacion:'proyectos.asignacion_recurso', empleados:'rrhh.empleado', clientes:'comun.cliente', productos:'comun.producto' };
+Object.entries(TABLAS).forEach(([id, name], i) => {
+  const b = document.createElement('button'); b.textContent = name; b.dataset.id = id;
+  b.onclick = async () => {
+    document.querySelectorAll('#tabsT button').forEach(x => x.classList.toggle('on', x === b));
+    try { const d = await q(id); $('tsql').textContent = d.sql; $('tdata').innerHTML = generic(d); }
+    catch (e) { $('tdata').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+  };
+  $('tabsT').appendChild(b); if (i === 0) b.click();
+});
+
+$('run').onclick = async () => {
+  $('qerr').innerHTML = ''; $('qres').innerHTML = '';
+  const sql = $('q').value.trim();
+  if (!sql) { $('qerr').innerHTML = '<div class="err">Escribe una consulta primero.</div>'; return; }
+  try {
+    $('qres').innerHTML = generic(await runSql(sql));
+  } catch (e) { $('qerr').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+};
+$('q').addEventListener('input', () => $('qerr').innerHTML = '');
+document.querySelectorAll('.ex').forEach(e => e.onclick = () => { $('q').value = e.dataset.q; $('run').click(); });
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === b.dataset.s));
+});
+informe();
+</script>
+</body>
+</html>
